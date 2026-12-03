@@ -19,7 +19,7 @@ serde = "1.0.228"
 tower-http = { version = "0.6.8", features = ["trace", "catch-panic", "cors"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
-sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio", "chrono"]}
+sqlx = { version = "0.9.1", features = ["sqlite", "runtime-tokio", "chrono"]}
 anyhow = "1.0.101"
 argon2 = "0.5.3"
 axum-extra = { version = "0.12.5", features = ["cookie", "cookie-private", "form", "typed-header", "multipart"]}
@@ -27,3 +27,4 @@ chrono = "0.4.43"
 sha3 = "0.10.8"
 base64 = "0.22.1"
 gravitrips = { workspace = true }
+# itertools = "0.15.0"

@@ -32,6 +32,9 @@ create table if not exists game_event (
     game_id integer not null,
     event_name varchar(255) not null unique,
     created integer not null,
+    closes integer, -- perhaps allow nullable for undefined end?
+    closed integer, -- boolean that indicates if event has executed, or could be changed to nullable so when event finishes time is recorded.
+    completed integer, -- when the event finished all processing
     event_description text not null,
     foreign key (game_id) references game(id)
 );
@@ -73,3 +76,14 @@ create table if not exists competed_against (
     foreign key (secondary_bot) references user_submitted_bot(id),
     foreign key (end_code_id) references game_code(id)
 );
+
+create table if not exists event_results (
+    event_id integer not null,
+    bot_id integer not null,
+    result_number integer not null,
+    foreign key (event_id) references game_event(id),
+    foreign key (bot_id) references user_submitted_bot(id),
+    primary key (event_id, bot_id) on conflict rollback
+) without rowid;
+
+-- todo: add numerous indices

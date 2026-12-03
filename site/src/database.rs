@@ -1,15 +1,17 @@
-use std::str::FromStr;
+use std::{str::FromStr, sync::Arc, time::SystemTime};
 
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
     password_hash::{SaltString, rand_core},
 };
-use chrono::Utc;
+// use itertools::Itertools;
 use serde::Serialize;
 use sqlx::{
-    query, query_scalar,
-    sqlite::{self, SqlitePool},
+    QueryBuilder, Sqlite, query, query_scalar, sqlite::{self, SqlitePool},
 };
+use tokio::sync::Notify;
+
+const SQLITE_BIND_LIMIT: usize = 100;
 
 #[derive(Serialize, Debug)]
 pub(crate) struct Game {
@@ -70,6 +72,37 @@ impl Bot {
     }
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct BotHash {
+    pub id: i64,
+    pub bot_hash: Vec<u8>,
+}
+
+impl BotHash {
+    fn new(id: i64, bot_hash: Vec<u8>) -> Self {
+        Self {
+            id,
+            bot_hash,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct EventEnd {
+    pub id: i64,
+    pub time: i64,
+}
+
+/// gets the time since the unix epoch
+fn database_time() -> i64 {
+    let time = match SystemTime::now().duration_since(SystemTime::UNIX_EPOCH) {
+        Ok(time) => time,
+        Err(_) => return -1,
+    };
+    let time = time.as_secs() as i64;
+    time
+}
+
 pub(crate) async fn initialize() -> anyhow::Result<SqlitePool> {
     let options = sqlite::SqliteConnectOptions::from_str(&std::env::var("DATABASE_URL")?)?
         .foreign_keys(true)
@@ -101,7 +134,7 @@ pub(crate) async fn create_user(
 
     let mut transaction = pool.begin().await?;
 
-    let time = Utc::now();
+    let time = database_time();
 
     let id = query!(
         "insert into user (username, created) values ( ?1, ?2 )",
@@ -238,7 +271,24 @@ pub(crate) async fn get_event_with_name(pool: &SqlitePool, name: &str) -> anyhow
         .unwrap();
 
     Ok(Event::new(
-        res.id.expect("games should have id"),
+        res.id,
+        res.game_id,
+        res.created,
+        res.event_name,
+        res.event_description,
+    ))
+}
+
+pub(crate) async fn get_event_with_id(pool: &SqlitePool, id: i64) -> anyhow::Result<Event> {
+    let mut conn = pool.acquire().await?;
+
+    let res = query!("select * from game_event where id = ?1", id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .unwrap();
+
+    Ok(Event::new(
+        res.id,
         res.game_id,
         res.created,
         res.event_name,
@@ -291,27 +341,157 @@ pub(crate) async fn create_end_code(pool: &SqlitePool, name: &str) -> anyhow::Re
     Ok(id)
 }
 
+// todo: missing collum (closes)
 pub(crate) async fn create_event(
     pool: &SqlitePool,
+    notify: &Arc<Notify>,
     name: &str,
     for_game: i64,
     description: &str,
 ) -> anyhow::Result<i64> {
     let mut conn = pool.acquire().await?;
 
+    let time = database_time();
+
     let id = query!(
         "insert into game_event (game_id, event_name, created, event_description)
         values ( ?1, ?2, ?3, ?4 )",
         for_game,
         name,
-        0,
+        time,
         description
     )
     .execute(&mut *conn)
     .await?
     .last_insert_rowid();
 
+    notify.notify_one();
+
     Ok(id)
+}
+
+pub(crate) async fn get_next_event(
+    pool: &SqlitePool,
+) -> anyhow::Result<EventEnd> {
+    let mut conn = pool.acquire().await?;
+
+    let time = query!(
+        "select id, closes from game_event where closed is null order by closes limit 1"
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+
+    time
+        .and_then(|rec|
+            match rec.closes {
+                Some(time) => Some(EventEnd { id: rec.id, time }),
+                None => None,
+            }
+        )
+        .ok_or(anyhow::Error::msg("no next event found"))
+}
+
+pub(crate) async fn close_event_to_submissions(
+    pool: &SqlitePool,
+    event_id: i64
+) -> anyhow::Result<()> {
+    let mut conn = pool.acquire().await?;
+
+    let time = database_time();
+
+    // might need or fail/abort/etc. insted of or rollback
+    let result = query!(
+        "update or abort game_event set closed = ?1
+        where id = ?2 and closes is not null",
+        time,
+        event_id,
+    )
+    .execute(&mut *conn)
+    .await?;
+
+    if result.rows_affected() == 0 {
+        return Err(anyhow::Error::msg("no rows updated"));
+    }
+
+    Ok(())
+}
+
+pub(crate) async fn get_bots_for_event(
+    pool: &SqlitePool,
+    event_id: i64,
+) -> anyhow::Result<Vec<BotHash>> {
+    let mut conn = pool.acquire().await?;
+
+    let result = query!(
+        "select bpe.bot_id, usb.bot_hash
+        from bot_participates_in_event as bpe
+        inner join user_submitted_bot usb on bpe.bot_id = usb.id
+        where bpe.event_id = ?1",
+        event_id
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+
+    let hashes = result.into_iter()
+        .map(|e| {
+            BotHash::new(e.bot_id, e.bot_hash)
+        })
+        .collect();
+
+    Ok(hashes)
+}
+
+pub(crate) async fn write_turn_results(
+    pool: &SqlitePool,
+    event_id: i64,
+    turn_points: &std::collections::HashMap<i64, (i64, i64)>,
+) -> anyhow::Result<()> {
+    let mut transaction = pool.begin().await?;
+
+    // bulk insert must use: https://docs.rs/sqlx/latest/sqlx/struct.QueryBuilder.html
+    // postgres should use `UNNEST` instead
+    if turn_points.is_empty() {
+        return Ok(());
+    }
+
+    let turn_points: Vec<_> = turn_points.iter()
+        .collect();
+
+    for scores in turn_points.chunks(SQLITE_BIND_LIMIT / 3).into_iter() {
+        let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(
+            "insert or abort into event_results (event_id, bot_id, result_number) "
+        );
+
+
+        qb.push_values(scores, |mut b, (bot_id, (score, replicas))| {
+            b.push_bind(event_id)
+                .push_bind(*bot_id)
+                .push_bind(score / replicas);
+        });
+
+        let query = qb.build();
+
+        query.execute(&mut *transaction).await?;
+    };
+
+    let time = database_time();
+
+    let result = query!(
+        "update or abort game_event set completed = ?1
+        where id = ?2 and completed is null and closed is not null",
+        time,
+        event_id,
+    )
+    .execute(&mut *transaction)
+    .await?;
+
+    if result.rows_affected() == 0 {
+        return Err(anyhow::Error::msg("no rows updated"));
+    }
+
+
+    transaction.commit().await?;
+    Ok(())
 }
 
 pub(crate) async fn create_game(
@@ -406,7 +586,7 @@ pub(crate) async fn get_bots_from_user(pool: &SqlitePool, id: i64) -> anyhow::Re
         .into_iter()
         .map(|rec| {
             Bot::new(
-                rec.id.expect("primary key missing"),
+                rec.id,
                 rec.bot_hash,
                 rec.created,
                 rec.user_id,
