@@ -1,0 +1,5 @@
+[alias]
+build-bot = "build --release -p gravitrips_bot --target wasm32-wasip2"
+build-site = "build --release -p site"
+
+run-site = "run --release -p site"

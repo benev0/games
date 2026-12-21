@@ -7,6 +7,8 @@
     <option value="{{ game.id }}">{{ game.name }}</option>
   {% endfor %}
   </select>
+  <label for="">event close time</label>
+  <input name="closes" id="closes" type="datetime-local" />
   <label for="description">game description:</label><br>
   <textarea name="description" id="description" cols="40" rows="5"></textarea><br>
   <input type="submit">

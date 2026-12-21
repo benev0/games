@@ -3,13 +3,7 @@ mod database;
 use std::{collections::HashMap, sync::Arc, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
 use axum::{
-    Router,
-    body::Bytes,
-    extract::{FromRef, Multipart, Path, Request, State},
-    http::StatusCode,
-    middleware::{self, Next},
-    response::{Html, IntoResponse, Redirect, Response},
-    routing::{get, post},
+    Router, body::Bytes, extract::{FromRef, Multipart, Path, Request, State}, http::StatusCode, middleware::{self, Next}, response::{Html, IntoResponse, Redirect, Response}, routing::{get, post},
 };
 use axum_extra::extract::{
     CookieJar, Form, PrivateCookieJar,
@@ -17,6 +11,7 @@ use axum_extra::extract::{
 };
 use axum_htmx::HxBoosted;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE};
+use chrono::NaiveDateTime;
 use minijinja::{Environment, path_loader};
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
@@ -105,7 +100,7 @@ struct GameInfo {
 struct EventInfo {
     name: String,
     game: i64,
-    // add creation time
+    closes: String,
     description: String,
 }
 
@@ -124,12 +119,11 @@ struct DualData {
 }
 
 #[tokio::main]
-async fn main() {
+async fn main() -> anyhow::Result<()>{
     init_tracing();
 
     let pool = database::initialize()
-        .await
-        .expect("database failed to open");
+        .await?;
 
     let notify = Arc::new(Notify::new());
 
@@ -214,10 +208,12 @@ async fn main() {
         .layer(CatchPanicLayer::new())
         .layer(TraceLayer::new_for_http());
 
-    let listener = TcpListener::bind("0.0.0.0:3000").await.unwrap();
+    let listener = TcpListener::bind("0.0.0.0:3000").await?;
 
-    println!("listening on {}", listener.local_addr().unwrap());
-    let _ = axum::serve(listener, app).await;
+    println!("listening on {}", listener.local_addr()?);
+    axum::serve(listener, app).await?;
+
+    Ok(())
 }
 
 fn init_tracing() {
@@ -434,7 +430,7 @@ async fn submit_bot(
     return Html("success".to_string());
 }
 
-async fn save_file(data: &Bytes) -> Result<[u8; 8], anyhow::Error> {
+async fn save_file(data: &Bytes) -> Result<[u8; 64], anyhow::Error> {
     let mut hasher = Sha3_512::new();
     hasher.update(&data);
     let hash = hasher.finalize();
@@ -574,7 +570,8 @@ async fn admin_make_event(
     State(state): State<SiteState>,
     Form(event): Form<EventInfo>,
 ) -> StatusCode {
-    match create_event(&state.database, &state.turn_work_notification, &event.name, event.game, &event.description).await {
+    let closes = parse_datetime_local_string_as_utc(&event.closes).ok();
+    match create_event(&state.database,  &state.turn_work_notification, &event.name, event.game, &event.description, &closes).await {
         Ok(_) => StatusCode::CREATED,
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
@@ -664,6 +661,7 @@ async fn run_game(game: GameIDS, bots: &[&str]) -> anyhow::Result<u64> {
 // currenty hardcoded for dualing
 async fn run_tournament(database: &SqlitePool, event_id: i64) -> anyhow::Result<()> {
     close_event_to_submissions(database, event_id).await?;
+
     let bot_data = get_bots_for_event(database, event_id).await?;
     let game_id = get_event_with_id(database, event_id).await?;
 
@@ -674,7 +672,7 @@ async fn run_tournament(database: &SqlitePool, event_id: i64) -> anyhow::Result<
     for (i, b1) in bot_data.iter().enumerate() {
         for b2 in bot_data[i+1..].iter() {
             let semaphore = semaphore.clone();
-            let permit = semaphore.acquire_owned().await.unwrap();
+            let permit = semaphore.acquire_owned().await?;
 
             let bots = [URL_SAFE.encode(&b1.bot_hash), URL_SAFE.encode(&b2.bot_hash)];
             let b1_id = b1.id;
@@ -712,9 +710,14 @@ async fn run_tournament(database: &SqlitePool, event_id: i64) -> anyhow::Result<
             };
         });
 
-    // let game_points = Arc::new(game_points);
     // record results & mark as closed
     write_turn_results(database, event_id, &game_points).await?;
 
     Ok(())
+}
+
+fn parse_datetime_local_string_as_utc(time: &str) -> anyhow::Result<SystemTime> {
+    let datetime = NaiveDateTime::parse_from_str(time, "%Y-%m-%dT%H:%M")?;
+
+    Ok(datetime.and_utc().into())
 }

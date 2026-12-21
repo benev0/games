@@ -1,4 +1,4 @@
-use std::{str::FromStr, sync::Arc, time::SystemTime};
+use std::{str::FromStr, sync::Arc, time::{SystemTime, UNIX_EPOCH}};
 
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
@@ -348,24 +348,34 @@ pub(crate) async fn create_event(
     name: &str,
     for_game: i64,
     description: &str,
+    closes: &Option<SystemTime>,
 ) -> anyhow::Result<i64> {
+    let name = name.trim();
+
+    if name.is_empty() {
+        return Err(anyhow::Error::msg("event name is empty"));
+    }
+
+    let closes = closes.map(|t| t.duration_since(UNIX_EPOCH).map(|t| t.as_secs() as i64).unwrap_or(-1));
+
     let mut conn = pool.acquire().await?;
 
     let time = database_time();
 
     let id = query!(
-        "insert into game_event (game_id, event_name, created, event_description)
-        values ( ?1, ?2, ?3, ?4 )",
+        "insert into game_event (game_id, event_name, created, event_description, closes)
+        values ( ?1, ?2, ?3, ?4, ?5 )",
         for_game,
         name,
         time,
-        description
+        description,
+        closes
     )
     .execute(&mut *conn)
     .await?
     .last_insert_rowid();
 
-    notify.notify_one();
+    notify.notify_waiters();
 
     Ok(id)
 }
@@ -376,7 +386,7 @@ pub(crate) async fn get_next_event(
     let mut conn = pool.acquire().await?;
 
     let time = query!(
-        "select id, closes from game_event where closed is null order by closes limit 1"
+        "select id, closes from game_event where closed is null and closes is not null order by closes asc limit 1"
     )
     .fetch_optional(&mut *conn)
     .await?;
