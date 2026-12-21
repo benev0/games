@@ -1,4 +1,8 @@
-use std::{str::FromStr, sync::Arc, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    str::FromStr,
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
@@ -7,7 +11,8 @@ use argon2::{
 // use itertools::Itertools;
 use serde::Serialize;
 use sqlx::{
-    QueryBuilder, Sqlite, query, query_scalar, sqlite::{self, SqlitePool},
+    QueryBuilder, Sqlite, query, query_scalar,
+    sqlite::{self, SqlitePool},
 };
 use tokio::sync::Notify;
 
@@ -80,10 +85,7 @@ pub(crate) struct BotHash {
 
 impl BotHash {
     fn new(id: i64, bot_hash: Vec<u8>) -> Self {
-        Self {
-            id,
-            bot_hash,
-        }
+        Self { id, bot_hash }
     }
 }
 
@@ -356,7 +358,11 @@ pub(crate) async fn create_event(
         return Err(anyhow::Error::msg("event name is empty"));
     }
 
-    let closes = closes.map(|t| t.duration_since(UNIX_EPOCH).map(|t| t.as_secs() as i64).unwrap_or(-1));
+    let closes = closes.map(|t| {
+        t.duration_since(UNIX_EPOCH)
+            .map(|t| t.as_secs() as i64)
+            .unwrap_or(-1)
+    });
 
     let mut conn = pool.acquire().await?;
 
@@ -380,9 +386,7 @@ pub(crate) async fn create_event(
     Ok(id)
 }
 
-pub(crate) async fn get_next_event(
-    pool: &SqlitePool,
-) -> anyhow::Result<EventEnd> {
+pub(crate) async fn get_next_event(pool: &SqlitePool) -> anyhow::Result<EventEnd> {
     let mut conn = pool.acquire().await?;
 
     let time = query!(
@@ -391,19 +395,16 @@ pub(crate) async fn get_next_event(
     .fetch_optional(&mut *conn)
     .await?;
 
-    time
-        .and_then(|rec|
-            match rec.closes {
-                Some(time) => Some(EventEnd { id: rec.id, time }),
-                None => None,
-            }
-        )
-        .ok_or(anyhow::Error::msg("no next event found"))
+    time.and_then(|rec| match rec.closes {
+        Some(time) => Some(EventEnd { id: rec.id, time }),
+        None => None,
+    })
+    .ok_or(anyhow::Error::msg("no next event found"))
 }
 
 pub(crate) async fn close_event_to_submissions(
     pool: &SqlitePool,
-    event_id: i64
+    event_id: i64,
 ) -> anyhow::Result<()> {
     let mut conn = pool.acquire().await?;
 
@@ -442,10 +443,9 @@ pub(crate) async fn get_bots_for_event(
     .fetch_all(&mut *conn)
     .await?;
 
-    let hashes = result.into_iter()
-        .map(|e| {
-            BotHash::new(e.bot_id, e.bot_hash)
-        })
+    let hashes = result
+        .into_iter()
+        .map(|e| BotHash::new(e.bot_id, e.bot_hash))
         .collect();
 
     Ok(hashes)
@@ -464,14 +464,12 @@ pub(crate) async fn write_turn_results(
         return Ok(());
     }
 
-    let turn_points: Vec<_> = turn_points.iter()
-        .collect();
+    let turn_points: Vec<_> = turn_points.iter().collect();
 
     for scores in turn_points.chunks(SQLITE_BIND_LIMIT / 3).into_iter() {
         let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(
-            "insert or abort into event_results (event_id, bot_id, result_number) "
+            "insert or abort into event_results (event_id, bot_id, result_number) ",
         );
-
 
         qb.push_values(scores, |mut b, (bot_id, (score, replicas))| {
             b.push_bind(event_id)
@@ -482,7 +480,7 @@ pub(crate) async fn write_turn_results(
         let query = qb.build();
 
         query.execute(&mut *transaction).await?;
-    };
+    }
 
     let time = database_time();
 
@@ -498,7 +496,6 @@ pub(crate) async fn write_turn_results(
     if result.rows_affected() == 0 {
         return Err(anyhow::Error::msg("no rows updated"));
     }
-
 
     transaction.commit().await?;
     Ok(())
@@ -594,15 +591,7 @@ pub(crate) async fn get_bots_from_user(pool: &SqlitePool, id: i64) -> anyhow::Re
         .fetch_all(&mut *conn)
         .await?
         .into_iter()
-        .map(|rec| {
-            Bot::new(
-                rec.id,
-                rec.bot_hash,
-                rec.created,
-                rec.user_id,
-                rec.game_id,
-            )
-        })
+        .map(|rec| Bot::new(rec.id, rec.bot_hash, rec.created, rec.user_id, rec.game_id))
         .collect();
 
     Ok(bot_hashes)

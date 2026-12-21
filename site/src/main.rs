@@ -1,9 +1,19 @@
 mod database;
 
-use std::{collections::HashMap, sync::Arc, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 
 use axum::{
-    Router, body::Bytes, extract::{FromRef, Multipart, Path, Request, State}, http::StatusCode, middleware::{self, Next}, response::{Html, IntoResponse, Redirect, Response}, routing::{get, post},
+    Router,
+    body::Bytes,
+    extract::{FromRef, Multipart, Path, Request, State},
+    http::StatusCode,
+    middleware::{self, Next},
+    response::{Html, IntoResponse, Redirect, Response},
+    routing::{get, post},
 };
 use axum_extra::extract::{
     CookieJar, Form, PrivateCookieJar,
@@ -17,14 +27,23 @@ use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use sha3::{Digest, Sha3_512};
 use sqlx::{Pool, Sqlite, SqlitePool};
-use tokio::{io::AsyncWriteExt, net::TcpListener, sync::{Notify, Semaphore}, task::JoinSet};
+use tokio::{
+    io::AsyncWriteExt,
+    net::TcpListener,
+    sync::{Notify, Semaphore},
+    task::JoinSet,
+};
 
 use minijinja::context;
 use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::database::{
-    close_event_to_submissions, create_end_code, create_event, create_game, create_user, create_user_submitted_bot, create_user_submitted_bot_for_event, get_all_event_names, get_bots_for_event, get_bots_from_event_and_user, get_bots_from_user, get_event_with_id, get_event_with_name, get_game_event_names, get_game_with_name, get_games, get_next_event, get_username, login_user, make_user_admin, user_exists, user_is_admin, write_turn_results,
+    close_event_to_submissions, create_end_code, create_event, create_game, create_user,
+    create_user_submitted_bot, create_user_submitted_bot_for_event, get_all_event_names,
+    get_bots_for_event, get_bots_from_event_and_user, get_bots_from_user, get_event_with_id,
+    get_event_with_name, get_game_event_names, get_game_with_name, get_games, get_next_event,
+    get_username, login_user, make_user_admin, user_exists, user_is_admin, write_turn_results,
 };
 
 const MAX_SIMULTANEOUS_TOURNAMENT_GAMES: usize = 10;
@@ -52,7 +71,6 @@ impl TryFrom<u64> for GameIDS {
         }
     }
 }
-
 
 impl TryFrom<i64> for GameIDS {
     type Error = anyhow::Error;
@@ -119,11 +137,10 @@ struct DualData {
 }
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()>{
+async fn main() -> anyhow::Result<()> {
     init_tracing();
 
-    let pool = database::initialize()
-        .await?;
+    let pool = database::initialize().await?;
 
     let notify = Arc::new(Notify::new());
 
@@ -132,18 +149,22 @@ async fn main() -> anyhow::Result<()>{
     let _turn_runner = tokio::spawn(async move {
         loop {
             let (wake_time, event_id) = match get_next_event(&turn_pool).await {
-                Ok(next_turn) =>  (UNIX_EPOCH + Duration::from_secs(next_turn.time as u64), next_turn.id),
+                Ok(next_turn) => (
+                    UNIX_EPOCH + Duration::from_secs(next_turn.time as u64),
+                    next_turn.id,
+                ),
                 Err(_) => {
                     turn_notify.notified().await;
                     continue;
-                },
+                }
             };
 
             let now = Instant::now();
             let wake_instant = match wake_time.duration_since(SystemTime::now()) {
                 Ok(durration) => now + durration,
                 Err(_) => now,
-            }.into();
+            }
+            .into();
 
             tokio::select! {
                 //
@@ -478,7 +499,9 @@ async fn dual(
     HxBoosted(hx_boosted): HxBoosted,
     Form(dual): Form<DualData>,
 ) -> Html<String> {
-    let winner = run_game(dual.game.try_into().unwrap(), &[&dual.bot1, &dual.bot2]).await.unwrap_or(0);
+    let winner = run_game(dual.game.try_into().unwrap(), &[&dual.bot1, &dual.bot2])
+        .await
+        .unwrap_or(0);
     decide_htmx_multi(
         hx_boosted,
         "dual_result",
@@ -571,7 +594,16 @@ async fn admin_make_event(
     Form(event): Form<EventInfo>,
 ) -> StatusCode {
     let closes = parse_datetime_local_string_as_utc(&event.closes).ok();
-    match create_event(&state.database,  &state.turn_work_notification, &event.name, event.game, &event.description, &closes).await {
+    match create_event(
+        &state.database,
+        &state.turn_work_notification,
+        &event.name,
+        event.game,
+        &event.description,
+        &closes,
+    )
+    .await
+    {
         Ok(_) => StatusCode::CREATED,
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
@@ -657,7 +689,6 @@ async fn run_game(game: GameIDS, bots: &[&str]) -> anyhow::Result<u64> {
     }
 }
 
-
 // currenty hardcoded for dualing
 async fn run_tournament(database: &SqlitePool, event_id: i64) -> anyhow::Result<()> {
     close_event_to_submissions(database, event_id).await?;
@@ -670,7 +701,7 @@ async fn run_tournament(database: &SqlitePool, event_id: i64) -> anyhow::Result<
 
     // should gate round robbin by point pre-elimination (swiss?)
     for (i, b1) in bot_data.iter().enumerate() {
-        for b2 in bot_data[i+1..].iter() {
+        for b2 in bot_data[i + 1..].iter() {
             let semaphore = semaphore.clone();
             let permit = semaphore.acquire_owned().await?;
 
@@ -680,35 +711,44 @@ async fn run_tournament(database: &SqlitePool, event_id: i64) -> anyhow::Result<
 
             set.spawn(async move {
                 let _permit = permit;
-                (b1_id, b2_id, run_game(game_id.game_id.try_into().unwrap(), &[&bots[0], &bots[1]]).await)
+                (
+                    b1_id,
+                    b2_id,
+                    run_game(game_id.game_id.try_into().unwrap(), &[&bots[0], &bots[1]]).await,
+                )
             });
-        };
-    };
+        }
+    }
 
     let mut game_points: std::collections::HashMap<i64, (i64, i64)> = HashMap::new();
 
-    set.join_all()
-        .await
-        .iter()
-        .for_each(|(p1, p2, game_data)| {
-            if p1 == p2 {
-                let points = game_points.entry(*p1).or_insert((0, 1));
-                points.1 += 1;
-                return;
-            }
+    set.join_all().await.iter().for_each(|(p1, p2, game_data)| {
+        if p1 == p2 {
+            let points = game_points.entry(*p1).or_insert((0, 1));
+            points.1 += 1;
+            return;
+        }
 
-            match game_data {
-                Ok(1) => {
-                    {game_points.entry(*p1).or_insert((0, 1)).0 += 1};
-                    {game_points.entry(*p2).or_insert((0, 1))};
-                },
-                Ok(2) => {
-                    {game_points.entry(*p2).or_insert((0, 1)).0 += 1};
-                    {game_points.entry(*p1).or_insert((0, 1))};
-                },
-                _ => {},
-            };
-        });
+        match game_data {
+            Ok(1) => {
+                {
+                    game_points.entry(*p1).or_insert((0, 1)).0 += 1
+                };
+                {
+                    game_points.entry(*p2).or_insert((0, 1))
+                };
+            }
+            Ok(2) => {
+                {
+                    game_points.entry(*p2).or_insert((0, 1)).0 += 1
+                };
+                {
+                    game_points.entry(*p1).or_insert((0, 1))
+                };
+            }
+            _ => {}
+        };
+    });
 
     // record results & mark as closed
     write_turn_results(database, event_id, &game_points).await?;
