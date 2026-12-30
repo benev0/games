@@ -20,7 +20,6 @@ body {
     display: grid;
     justify-items: center;
     gap: 2rem;
-    /* padding: 2rem 1rem; */
 }
 
 nav,
@@ -38,7 +37,6 @@ nav {
     margin: 0;
 }
 
-/* media query for column format */
 .article {
     margin: 0;
     min-height: calc(100dvh - 8rem);
@@ -49,6 +47,10 @@ nav {
     }
     align-content: start;
     gap: 1rem;
+}
+
+.article:not(:has(.controls ~ .controls)) .controls {
+    grid-column: 1 / -1;
 }
 
 .article header {
