@@ -4,7 +4,7 @@
   </header>
 
   <section class="content">
-    <ul hx-boost:inherited="true" hx-target:inherited="#page-content" hx-push-url:inherited="true">
+    <ul hx-boost:inherited="true" hx-target:inherited="#page-content" hx-push-url:inherited="true" hx-swap:inherited="outerHTML">
     {% for game in games %}
       <li><a href="/games/{{ game.name }}">{{ game.name }}</a></li>
     {% endfor %}
