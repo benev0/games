@@ -49,10 +49,6 @@ nav {
     gap: 1rem;
 }
 
-.article:not(:has(.controls ~ .controls)) .controls {
-    grid-column: 1 / -1;
-}
-
 .article header {
     grid-column: 1 / -1;
 }
@@ -63,6 +59,10 @@ nav {
     align-content: start;
     grid-template-columns: 1fr;
     padding: 1em;
+}
+
+.controls:not(:has(+ .controls)):not(.controls + .controls) {
+    grid-column: 1 / -1;
 }
 
 .controls > * {
