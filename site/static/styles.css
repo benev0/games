@@ -1,0 +1,149 @@
+body {
+    font-family: 'Noto Sans', sans-serif;
+
+    overflow-x: clip;
+    background-color: var(--base-color);
+    color: var(--text-color);
+
+    min-height: 100dvh;
+    margin: 0;
+
+    display: grid;
+}
+
+:focus-visible {
+    outline: 2px solid var(--lavender);
+    outline-offset: 2px;
+}
+
+.page-container {
+    display: grid;
+    justify-items: center;
+    gap: 2rem;
+    /* padding: 2rem 1rem; */
+}
+
+nav,
+.article {
+    width: calc(min(100% - 2rem, 58rem));
+    background-color: var(--mantle-color);
+    padding: 1rem;
+}
+
+nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: 2rem;
+    margin: 0;
+}
+
+/* media query for column format */
+.article {
+    margin: 0;
+    min-height: calc(100dvh - 8rem);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));;
+    @media screen and (max-width: 50rem) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    align-content: start;
+    gap: 1rem;
+}
+
+.article header {
+    grid-column: 1 / -1;
+}
+
+.controls {
+    background-color: var(--crust-color);
+    display: grid;
+    align-content: start;
+    grid-template-columns: 1fr;
+    padding: 1em;
+}
+
+.controls > * {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+select {
+    max-width: 100%;
+}
+
+.content {
+    grid-column: 1 / -1;
+    overflow-wrap: break-word;
+}
+
+.login-page {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+}
+
+.login-panel {
+    background-color: var(--mantle-color);
+    display: grid;
+    gap: 1rem;
+    width: min(90%, 24rem);
+    padding: 2rem;
+}
+
+.login-panel a {
+    justify-self: start;
+}
+
+input,
+select,
+::file-selector-button {
+    background-color: var(--surface-0);
+    padding: 0.25em;
+    border: 0;
+}
+
+input:hover,
+input:focus-visible,
+select:hover,
+select:focus,
+::file-selector-button:hover {
+    background-color: var(--surface-1);
+}
+
+input[type=text],
+input[type=password] {
+    padding: 0.25em;
+    width: calc(100% - 0.5em);
+}
+
+input[type=file] {
+    background-color: inherit;
+    color: inherit;
+    width: 100%;
+}
+
+input[type=submit] {
+    background-color: var(--lavender);
+    color: var(--base-color);
+    border-radius: 0.5em;
+    margin-top: 1em;
+    padding: 0.5em;
+    cursor: pointer;
+}
+
+input[type=submit]:hover {
+    filter: brightness(1.1);
+}
+
+a {
+    color: var(--blue);
+}
+
+a:visited {
+    color: var(--lavender);
+}
+
+a:hover {
+    color: var(--sky);
+}

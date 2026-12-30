@@ -1,38 +1,47 @@
-<h1>{{ event.name }}</h1>
+<main id="page-content" class="article">
+  <header>
+    <h1>{{ event.name }}</h1>
+  </header>
 
-{% if submissions %}
-  <!-- {% for bot_id in submissions %}
+  <section class="content">
+    <p>{{ event.description }}</p>
+  </section>
+  {% if submissions %}
+    <!-- {% for bot_id in submissions %}
+      <form
+        action="/event/{{ event.name }}/{{ bot_id }}"
+        method="delete"
+      >
+        <label for="delete-bot">Delete submission for bot {{ bot_id }}</label>
+        <input type="submit" name="delete-bot", id="delete-bot">
+      </form>
+    {% endfor %} -->
+  {% else %}
+  <section class="controls">
     <form
-      action="/event/{{ event.name }}/{{ bot_id }}"
-      method="delete"
+      action="/event/{{ event.name }}"
+      method="post"
+      enctype="multipart/form-data"
     >
-      <label for="delete-bot">Delete submission for bot {{ bot_id }}</label>
-      <input type="submit" name="delete-bot", id="delete-bot">
+      <label for="bot">Chose file to upload:</label><br>
+      <input type="file" name="bot" id="bot" multiple="false" accept=".wasm"/><br>
+      <input type="submit">
     </form>
-  {% endfor %} -->
-{% else %}
-  <form
-    action="/event/{{ event.name }}"
-    method="post"
-    enctype="multipart/form-data"
-  >
-    <label for="bot">Chose file to upload:</label><br>
-    <input type="file" name="bot" id="bot" multiple="false" accept=".wasm"/><br>
-    <input type="submit">
-  </form>
+  </section>
 
-  <form
-    action="/event/{{ event.name }}"
-    method="patch"
-  >
-    <label for="bot-selector">select bot to enter into the event</label>
-    <select name="bot-selector" id="bot-selector">
-    {% for bot in available_bots %}
-      <option value="{{ bot.id }}">{{ bot.id }}</option>
-    {% endfor %}
-    </select>
-    <input type="submit">
-  </form>
-{% endif %}
-
-<p>{{ event.description }}</p>
+  <section class="controls">
+    <form
+      action="/event/{{ event.name }}"
+      method="patch"
+    >
+      <label for="bot-selector">select bot to enter into the event</label>
+      <select name="bot-selector" id="bot-selector">
+      {% for bot in available_bots %}
+        <option value="{{ bot.id }}">{{ bot.id }}</option>
+      {% endfor %}
+      </select>
+      <input type="submit">
+    </form>
+  </section>
+  {% endif %}
+</main>

@@ -16,7 +16,7 @@ axum-htmx = { workspace = true }
 minijinja = { workspace = true }
 once_cell = { workspace = true }
 serde = "1.0.228"
-tower-http = { version = "0.6.8", features = ["trace", "catch-panic", "cors"] }
+tower-http = { version = "0.7.1", features = ["trace", "catch-panic", "cors", "fs"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
 sqlx = { version = "0.9.1", features = ["sqlite", "runtime-tokio", "chrono"]}

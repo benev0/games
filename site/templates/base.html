@@ -1,14 +1,23 @@
 <!DOCTYPE html>
 <html>
   <head>
-   <script src="https://unpkg.com/htmx.org@4.0.0/dist/htmx.min.js"
+    <link
+      crossorigin="anonymous"
+      href="https://cdn.jsdelivr.net/npm/@catppuccin/palette@1.8.0/css/catppuccin.css"
+      integrity="sha512-Ac+P05DKZv9Q/cnI6ywZcKkPH/R778ovEG7KCA2i1vnZRZ6kDKSGJD3anbouxiWtPFWJKgCpWmNlQ/XzfiAnag=="
+      rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    <link href="/static/color.css" rel="stylesheet">
+    <link href="/static/styles.css" rel="stylesheet">
+    <script src="/static/startup.js"></script>
+    <script src="https://unpkg.com/htmx.org@4.0.0/dist/htmx.min.js"
       integrity="sha384-BvJpBiO8Kh31EqtJe5DRIeWrHWnCGkwytKs9NKFi86Hhw96dEqdEMzZDeK9iEGTc"
       crossorigin="anonymous"></script>
   </head>
   <body>
-    {% include "partials/_nav.html" %}
-    <main id="page-content">
+    <div class="page-container">
+      {% include "partials/_nav.html" %}
       {% block content %}{% endblock %}
-    </main>
+    </div>
   </body>
 </html>

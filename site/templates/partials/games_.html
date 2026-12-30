@@ -1,5 +1,11 @@
-<h1>{{ game }}</h1>
+<main id="page-content" class="article">
+  <header>
+    <h1>{{ game }}</h1>
 
-<p>{{description}}</p>
+    <p>{{description}}</p>
+  </header>
 
-{% include "partials/events.html" %}
+  <section class="content">
+    {% include "partials/events.html" %}
+  </section>
+</main>

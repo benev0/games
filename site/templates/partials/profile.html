@@ -1,12 +1,25 @@
-<h1>Welcome {{username}}</h1>
+<main id="page-content" class="article">
+  <header>
+    <h1>Welcome {{username}}</h1>
+  </header>
 
-{% include "partials/dual.html" %}
+  <section class="controls">
+    {% include "partials/dual.html" %}
+  </section>
 
-<h2>Bots listed below</h2>
-<ul>
-{% for bot in bot_submissions %}
-  <li>{{ bot }}</li>
-{% endfor %}
-</ul>
+  <section class="controls">
+    {% include "partials/bot_submit_eventless.html" %}
+  </section>
 
-{% include "partials/bot_submit_eventless.html" %}
+  <section class="content">
+    <h2>Submitted bots</h2>
+    <p>
+      Below is a list of bots submitted by your account.
+    </p>
+    <ul>
+      {% for bot in bot_submissions %}
+        <li>{{ bot }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</main>

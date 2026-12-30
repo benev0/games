@@ -1,7 +1,13 @@
-<h1>Welcome to Games</h1>
+<main id="page-content" class="article">
+  <header>
+    <h1>Welcome to Games</h1>
+  </header>
 
-<ul hx-boost:inherited="true" hx-target:inherited="#page-content" hx-push-url:inherited="true">
-{% for game in games %}
-  <li><a href="/games/{{ game.name }}">{{ game.name }}</a></li>
-{% endfor %}
-</ul>
+  <section class="content">
+    <ul hx-boost:inherited="true" hx-target:inherited="#page-content" hx-push-url:inherited="true">
+    {% for game in games %}
+      <li><a href="/games/{{ game.name }}">{{ game.name }}</a></li>
+    {% endfor %}
+    </ul>
+  </section>
+</main>

@@ -10,7 +10,9 @@
     <option value="{{ game.id }}">{{ game.name }}</option>
   {% endfor %}
   </select>
-  <label for="bot">Chose file to upload:</label><br>
+
+  <br>
+  <label for="bot">Upload bot</label><br>
   <input type="file" name="bot" id="bot" multiple="false" accept=".wasm"/><br>
   <input type="submit">
 </form>

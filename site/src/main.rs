@@ -35,7 +35,8 @@ use tokio::{
 };
 
 use minijinja::context;
-use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
+use tower::ServiceBuilder;
+use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer, services::ServeDir};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::database::{
@@ -224,6 +225,10 @@ async fn main() -> anyhow::Result<()> {
         .nest("/admin", admin_routes)
         .merge(protected_routes)
         .merge(public_routes)
+        .nest_service("/static",
+            ServiceBuilder::new()
+                .service(ServeDir::new("static"))
+        )
         // todo: protect csrf better
         // use in order of preference low to high: origin headers, double cookie submit, or http3
         .layer(CatchPanicLayer::new())
@@ -398,6 +403,9 @@ async fn profile(
     }
     let games = vec![Game {
         name: "gravitrips",
+        id: 1,
+    }, Game {
+        name: "chess",
         id: 1,
     }];
 
@@ -705,7 +713,8 @@ async fn run_tournament(database: &SqlitePool, event_id: i64) -> anyhow::Result<
             let semaphore = semaphore.clone();
             let permit = semaphore.acquire_owned().await?;
 
-            let bots = [URL_SAFE.encode(&b1.bot_hash), URL_SAFE.encode(&b2.bot_hash)];
+            let bot1 = URL_SAFE.encode(&b1.bot_hash);
+            let bot2 = URL_SAFE.encode(&b2.bot_hash);
             let b1_id = b1.id;
             let b2_id = b2.id;
 
@@ -714,7 +723,7 @@ async fn run_tournament(database: &SqlitePool, event_id: i64) -> anyhow::Result<
                 (
                     b1_id,
                     b2_id,
-                    run_game(game_id.game_id.try_into().unwrap(), &[&bots[0], &bots[1]]).await,
+                    run_game(game_id.game_id.try_into().unwrap(), &[&bot1, &bot2]).await,
                 )
             });
         }

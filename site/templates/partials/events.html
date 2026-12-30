@@ -1,8 +1,13 @@
+<main id="page-content" class="article">
+  <header>
+    <h1>Events</h1>
+  </header>
 
-<h1>Events</h1>
-
-<ul hx-boost:inherited="true" hx-target:inherited="#page-content" hx-push-url:inherited="true">
-{% for event in events %}
-  <li><a href="/event/{{ event }}">{{ event }}</a></li>
-{% endfor %}
-</ul>
+  <section class="content">
+    <ul hx-boost:inherited="true" hx-target:inherited="#page-content" hx-push-url:inherited="true">
+    {% for event in events %}
+      <li><a href="/event/{{ event }}">{{ event }}</a></li>
+    {% endfor %}
+    </ul>
+  </section>
+</main>
