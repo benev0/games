@@ -7,13 +7,7 @@ use std::{
 };
 
 use axum::{
-    Router,
-    body::Bytes,
-    extract::{FromRef, Multipart, Path, Request, State},
-    http::StatusCode,
-    middleware::{self, Next},
-    response::{Html, IntoResponse, Redirect, Response},
-    routing::{get, post},
+    Router, body::Bytes, extract::{FromRef, Multipart, Path, Request, State}, http::StatusCode, middleware::{self, Next}, response::{Html, IntoResponse, Redirect, Response}, routing::{get, post},
 };
 use axum_extra::extract::{
     CookieJar, Form, PrivateCookieJar,
@@ -191,6 +185,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/login", post(login_submit))
         .route("/signup", get(signup))
         .route("/signup", post(signup_submit))
+        .route("/logout", post(logout))
         // todo: add middleware to purge bad cookies and redirect away when logged in
         .with_state(state.clone());
 
@@ -365,6 +360,12 @@ async fn signup_submit(
             decide_htmx(hx_boosted, "signup", context! {}).into_response(),
         ),
     }
+}
+
+async fn logout(jar: CookieJar) -> (CookieJar, Response) {
+    let new_jar = jar.remove(Cookie::from("auth"));
+    let resp = Redirect::to("/login").into_response();
+    (new_jar, resp)
 }
 
 async fn login(HxBoosted(hx_boosted): HxBoosted) -> Html<String> {

@@ -125,8 +125,9 @@ input[type=file] {
     width: 100%;
 }
 
+button,
 input[type=submit] {
-    background-color: var(--lavender);
+    background-color: var(--surface-0);
     color: var(--base-color);
     border-radius: 0.5em;
     margin-top: 1em;
@@ -134,7 +135,24 @@ input[type=submit] {
     cursor: pointer;
 }
 
+input[type=submit] {
+    background-color: var(--lavender);
+}
+
 input[type=submit]:hover {
+    filter: brightness(1.1);
+}
+
+button:hover {
+    background-color: var(--surface-1);
+}
+
+input[type=submit].danger {
+    background-color: var(--red);
+    font-weight: bolder;
+}
+
+input[type=submit].danger:hover {
     filter: brightness(1.1);
 }
 

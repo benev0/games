@@ -4,6 +4,16 @@
   </header>
 
   <section class="controls">
+    <form
+      action="/logout"
+      method="post"
+    >
+      <h4>Logout from turn system</h4>
+      <input type="submit" value="Logout" class="danger">
+    </form>
+  </section>
+
+  <section class="controls">
     {% include "partials/dual.html" %}
   </section>
 
