@@ -3,6 +3,8 @@
   action="/submit-bot"
   method="post"
   enctype="multipart/form-data"
+  hx-target="#submit-result"
+  hx-swap="innerHTML"
 >
   <label for="game-selector">select bot to enter into the event</label>
   <select name="game-selector" id="game-selector">
@@ -15,4 +17,5 @@
   <label for="bot">Upload bot</label><br>
   <input type="file" name="bot" id="bot" multiple="false" accept=".wasm"/><br>
   <input type="submit">
+  <section id="submit-result"></section>
 </form>

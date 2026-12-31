@@ -7,7 +7,7 @@ use std::{
 };
 
 use axum::{
-    Router, body::Bytes, extract::{FromRef, Multipart, Path, Request, State}, http::StatusCode, middleware::{self, Next}, response::{Html, IntoResponse, Redirect, Response}, routing::{get, post},
+    Router, body::Bytes, extract::{DefaultBodyLimit, FromRef, Multipart, Path, Request, State}, http::StatusCode, middleware::{self, Next}, response::{Html, IntoResponse, Redirect, Response}, routing::{get, post},
 };
 use axum_extra::extract::{
     CookieJar, Form, PrivateCookieJar,
@@ -42,6 +42,7 @@ use crate::database::{
 };
 
 const MAX_SIMULTANEOUS_TOURNAMENT_GAMES: usize = 10;
+const MAX_BODY_SIZE: usize = 512 * 1024;
 
 static ENV: Lazy<Environment<'static>> = Lazy::new(|| {
     let mut env = Environment::new();
@@ -53,6 +54,21 @@ static ENV: Lazy<Environment<'static>> = Lazy::new(|| {
 enum GameIDS {
     Gravitrips = 1,
     Chess = 2,
+}
+
+enum SiteError {
+    MultipartFail,
+    MissingField
+}
+
+impl IntoResponse for SiteError {
+    fn into_response(self) -> Response {
+        let (status, message) = match self {
+            SiteError::MultipartFail => (StatusCode::FORBIDDEN, "request body too long"),
+            SiteError::MissingField => (StatusCode::BAD_REQUEST, "missing or misformatted field"),
+        };
+        (status, message).into_response()
+    }
 }
 
 impl TryFrom<u64> for GameIDS {
@@ -226,6 +242,7 @@ async fn main() -> anyhow::Result<()> {
         )
         // todo: protect csrf better
         // use in order of preference low to high: origin headers, double cookie submit, or http3
+        .layer(DefaultBodyLimit::max(MAX_BODY_SIZE))
         .layer(CatchPanicLayer::new())
         .layer(TraceLayer::new_for_http());
 
@@ -422,13 +439,13 @@ async fn submit_bot(
     HxBoosted(_hx_boosted): HxBoosted,
     jar: PrivateCookieJar,
     mut multipart: Multipart,
-) -> Html<String> {
+) -> Result<Html<String>, SiteError> {
     let user_id = get_user_id(jar).unwrap();
 
     let mut data: Option<Bytes> = None;
     let mut game_id: Option<i64> = None;
 
-    while let Some(field) = multipart.next_field().await.unwrap() {
+    while let Some(field) = multipart.next_field().await.map_err(|_| SiteError::MultipartFail)? {
         match field.name() {
             Some("bot") => {
                 data = field.bytes().await.ok();
@@ -444,12 +461,12 @@ async fn submit_bot(
 
     let data = match data {
         Some(data) => data,
-        None => return Html("failure".to_string()),
+        None => return Err(SiteError::MissingField),
     };
 
     let game_id = match game_id {
         Some(game_id) => game_id,
-        None => return Html("failure".to_string()),
+        None => return Err(SiteError::MissingField),
     };
 
     let hash = save_file(&data).await.unwrap();
@@ -457,7 +474,7 @@ async fn submit_bot(
     let _ = create_user_submitted_bot(&state.database, &hash, 0, user_id, game_id)
         .await
         .unwrap();
-    return Html("success".to_string());
+    return Ok(Html("success".to_string()));
 }
 
 async fn save_file(data: &Bytes) -> Result<[u8; 64], anyhow::Error> {
